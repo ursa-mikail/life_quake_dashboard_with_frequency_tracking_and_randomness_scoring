@@ -1,0 +1,6 @@
+# Don't copy these into the Docker build context
+go.sum
+vendor/
+*.test
+*.prof
+.git/

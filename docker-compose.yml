@@ -1,0 +1,67 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: lifequake-postgres
+    environment:
+      POSTGRES_USER: lifequake
+      POSTGRES_PASSWORD: chaostheory
+      POSTGRES_DB: lifequake
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lifequake -d lifequake"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: lifequake-backend
+    environment:
+      DATABASE_URL: postgres://lifequake:chaostheory@postgres:5432/lifequake?sslmode=disable
+      PORT: 8080
+      CORS_ORIGIN: http://localhost:3000
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: lifequake-frontend
+    environment:
+      VITE_API_URL: http://localhost:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  pgadmin:
+    image: dpage/pgadmin4:8.4
+    container_name: lifequake-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@lifequake.io
+      PGADMIN_DEFAULT_PASSWORD: chaostheory
+    ports:
+      - "5050:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles:
+      - admin
+
+volumes:
+  postgres_data:
